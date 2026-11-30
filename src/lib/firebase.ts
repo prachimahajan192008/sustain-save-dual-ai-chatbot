@@ -1,9 +1,14 @@
 import { initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import {
@@ -89,19 +94,94 @@ export async function testConnection(): Promise<boolean> {
 
 testConnection();
 
+export function formatFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const msg = error instanceof Error ? error.message : String(error || '');
+
+  if (code === 'auth/popup-closed-by-user' || msg.includes('auth/popup-closed-by-user')) {
+    return 'Google sign-in popup was closed before completing. Please try again or sign in with Username / Email & Password above.';
+  }
+  if (code === 'auth/cancelled-popup-request' || msg.includes('auth/cancelled-popup-request')) {
+    return 'Sign-in popup request was cancelled. Please click Continue with Google once and finish inside the popup.';
+  }
+  if (code === 'auth/popup-blocked' || msg.includes('auth/popup-blocked')) {
+    return 'Popup was blocked by your browser. Allow popups for this site or use Username / Email & Password.';
+  }
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    return 'This domain is not authorized for Google Sign-In yet. Add it in Firebase Console -> Authentication -> Settings -> Authorized domains.';
+  }
+  if (code === 'auth/operation-not-allowed' || msg.includes('auth/operation-not-allowed')) {
+    return 'Email/Password sign-in is not enabled yet in Firebase Console. Enable Email/Password under Authentication -> Sign-in method.';
+  }
+  if (code === 'auth/email-already-in-use' || msg.includes('auth/email-already-in-use')) {
+    return 'An account with this email already exists. Switch to the Sign In tab.';
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found' ||
+    msg.includes('auth/invalid-credential') ||
+    msg.includes('auth/wrong-password') ||
+    msg.includes('auth/user-not-found')
+  ) {
+    return 'Invalid username, email, or password. Please check your credentials and try again.';
+  }
+  if (code === 'auth/invalid-email' || msg.includes('auth/invalid-email')) {
+    return 'Please enter a valid email address.';
+  }
+  if (code === 'auth/weak-password' || msg.includes('auth/weak-password')) {
+    return 'Password is too weak. Please use at least 6 characters.';
+  }
+  if (code === 'auth/too-many-requests' || msg.includes('auth/too-many-requests')) {
+    return 'Too many attempts. Please wait a few minutes and try again.';
+  }
+  return msg || 'Authentication failed. Please try again.';
+}
+
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithEmailPassword(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function signUpWithEmailPassword(params: {
+  email: string;
+  password: string;
+  displayName: string;
+}) {
+  const cred = await createUserWithEmailAndPassword(
+    auth,
+    params.email.trim(),
+    params.password
+  );
+  if (params.displayName.trim()) {
+    await updateProfile(cred.user, {
+      displayName: params.displayName.trim(),
+    }).catch(() => {});
+  }
+  await sendEmailVerification(cred.user).catch(() => {});
+  return cred;
+}
+
+export async function sendResetPasswordEmail(email: string) {
+  return sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function signOutFirebase() {
   return signOut(auth);
 }
 
-export async function syncAuthenticatedUserProfile(user: User) {
-  if (!user.emailVerified) return;
+export async function syncAuthenticatedUserProfile(user: User, username?: string) {
   const userPath = `users/${user.uid}`;
   const isBootstrapAdmin =
+    user.emailVerified &&
     (user.email || '').toLowerCase() === 'prachiamahajan192008@gmail.com';
+  const cleanUsername = username?.trim().toLowerCase();
   try {
     const existingSnap = await getDocFromServer(doc(db, 'users', user.uid)).catch(
       () => null
@@ -109,6 +189,7 @@ export async function syncAuthenticatedUserProfile(user: User) {
     if (!existingSnap || !existingSnap.exists()) {
       await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
+        ...(cleanUsername ? { username: cleanUsername } : {}),
         displayName: (user.displayName || user.email?.split('@')[0] || 'User').slice(0, 120),
         role: isBootstrapAdmin ? 'SUPER_ADMIN' : 'WEBSITE_VISITOR',
         department: isBootstrapAdmin ? 'Executive & AI Governance' : 'Workspace',
@@ -116,6 +197,16 @@ export async function syncAuthenticatedUserProfile(user: User) {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+    } else if (cleanUsername && !existingSnap.data().username) {
+      await setDoc(
+        doc(db, 'users', user.uid),
+        {
+          ...existingSnap.data(),
+          username: cleanUsername,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: false }
+      );
     }
     await setDoc(
       doc(db, 'users', user.uid, 'private', 'info'),
@@ -141,7 +232,7 @@ export async function persistChatTurnToFirestore(params: {
   assistantMessage: ChatMessageItem;
 }) {
   const user = auth.currentUser;
-  if (!user || !user.emailVerified) return;
+  if (!user) return;
 
   const convCollection =
     params.botType === 'website' ? 'website_conversations' : 'crm_conversations';

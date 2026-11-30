@@ -13,8 +13,8 @@ import type {
   SupportConfig,
   TrainingQuestion,
   UserProfile,
-} from '../src/types/platform';
-import { INITIAL_CRM_TRAINING_100, INITIAL_WEBSITE_TRAINING_QA } from './crmTraining100';
+} from '../src/types/platform.ts';
+import { INITIAL_CRM_TRAINING_100, INITIAL_WEBSITE_TRAINING_QA } from './crmTraining100.ts';
 
 export interface KnowledgeChunk {
   id: string;
@@ -57,18 +57,18 @@ const DEFAULT_BOT_CONFIGS: Record<BotType, BotConfig> = {
     botType: 'website',
     botName: 'Sustain & Save Assistant',
     welcomeMessage:
-      'Welcome to Sustain & Save! Ask me about our energy monitoring hardware, sustainability programs, business policies, pricing, or support.',
+      'Welcome to Sustain & Save! Ask me anything about our Dual AI Chatbot Platform, how document training works, or how to contact our support team.',
     systemInstructions:
-      'You are the official Sustain & Save Website AI Assistant. Answer strictly using the approved Website Knowledge Base and approved Website Q&A training pairs provided in context. Never guess, never invent prices or policies, and never mention internal CRM records. If the context does not answer the question, explicitly state that you need to connect the visitor with Support.',
+      'You are the official Sustain & Save Website AI Assistant. Ground company-specific answers in the approved Website Knowledge Base and Website Q&A training pairs provided in context. Never invent prices, hardware specs, or unapproved policies, and never expose internal CRM records.',
     model: 'gemini-4-hydrogen',
     temperature: 0.2,
     maxResponseLength: 900,
     knowledgeBaseId: 'website_kb_primary',
     enabled: true,
     suggestedQuestions: [
-      'What does Sustain & Save do?',
-      'Compare your sustainability plans and savings',
-      'What is your EM-100 hardware warranty and SLA?',
+      'How does the Sustain & Save Dual AI Platform work?',
+      'How do admins upload documents to train the chatbot?',
+      'How is internal CRM data kept separate and secure?',
       'How can I contact NMD Pvt Ltd support?',
     ],
     updatedAt: NOW,
@@ -102,19 +102,13 @@ const SEED_WEBSITE_DOCS: KnowledgeDoc[] = [
   {
     id: 'web-doc-001',
     botType: 'website',
-    title: 'Sustain & Save Company Profile & Offerings',
-    category: 'Company Profile',
+    title: 'Sustain & Save Dual AI Chatbot Platform Overview',
+    category: 'Platform Guide',
     sourceType: 'custom',
-    content: `Sustain & Save partners with manufacturing plants, cold-chain facilities, commercial campuses, and healthcare labs across India to cut energy waste and meet ESG targets.
-Core Products & Services:
-1. EM-100 Industrial Energy Monitor: Real-time 3-phase power quality, kWh, and peak-demand telemetry unit with 24-month hardware warranty and automated threshold alerts.
-2. Solar & Power-Quality Audits: On-site engineering assessment identifying harmonic distortion, capacitor bank tuning, and rooftop solar ROI. Typical industrial facilities achieve 12% to 18% electricity savings within 6 months.
-3. Sustainable Packaging & Zero-Waste Advisory: Recyclable corrugated transit packaging conversion and material lifecycle audits.
-4. Automated ESG & BRSR Reporting: Monthly Scope 2 tCO2e emission tracking and ISO 14001 audit-ready PDF exports.
-Plans & Pricing (INR):
-- Starter Energy Audit: ₹69,998/year (1 EM-100 unit, baseline audit, quarterly savings review).
-- Growth Sustainability: ₹1,25,000/year (multi-meter telemetry, automated carbon dashboards, bi-monthly advisory).
-- Enterprise Net-Zero: ₹2,40,000/year (plant-wide IoT metering, ISO 14001 / BRSR exports, dedicated account manager).`,
+    content: `Sustain & Save Dual AI Chatbot Platform (Implemented by NMD Pvt Ltd):
+1. Website AI Customer Assistant (Bot 1): Public-facing 24/7 AI assistant embedded on the website. It answers visitor inquiries using company documents (PDF, DOCX, TXT, and approved Q&As) uploaded by administrators in the Admin Dashboard, and seamlessly routes complex or commercial inquiries to Call, WhatsApp, or Email support.
+2. CRM Read-Only Copilot (Bot 2): Internal workspace assistant protected by Firebase Authentication and Role-Based Access Control (SUPER_ADMIN, CRM_ADMIN, CRM_EMPLOYEE). Employees can query leads, customers, follow-ups, and support tickets in plain language and view Recharts visual breakdowns without modifying or deleting any CRM records.
+3. Super Admin Control Plane: Manage isolated Website and CRM knowledge bases separately, upload new files anytime, review conversation logs and escalations, manage team permissions, and update official support contact channels.`,
     chunkCount: 2,
     active: true,
     processingStatus: 'indexed',
@@ -126,22 +120,18 @@ Plans & Pricing (INR):
   {
     id: 'web-doc-002',
     botType: 'website',
-    title: 'Support Policy, SLA & NMD Pvt Ltd Contact Directory',
+    title: 'NMD Pvt Ltd Official Support & Office Directory',
     category: 'Business Policies',
     sourceType: 'custom',
-    content: `Customer Support & Escalation Policy:
-- Support Hours: 24/7 AI Chatbot assistance with live engineering escalation during business hours (Mon–Sat, 9:30 AM – 7:00 PM IST) and emergency telemetry coverage for Enterprise Net-Zero accounts.
-- Onboarding Timeline: Standard EM-100 hardware dispatch and portal provisioning complete within 7 business days of PO confirmation.
-- Warranty & AMC: EM-100 monitors carry a 24-month replacement warranty under active Annual Maintenance Contract (AMC).
-- SLA Response Windows: High priority (plant gateway offline) = 2 hours; Medium priority = 12 hours; Low priority / Portal Access = 24 hours.
-Official Support & Implementation Partner (NMD Pvt Ltd):
+    content: `Customer Support & Consultation Directory (NMD Pvt Ltd):
+- Support Channels: 24/7 Website AI Assistant with direct human handoff via Phone, WhatsApp, Email, and the Consultation Request form.
 - Phone / Call Support: +91 8830498811
 - WhatsApp Support: +91 8830498811
 - Email: nmdpvtltd@gmail.com
 - Contact Portal: https://thedigitalnmd.com/contact
 - Head Office (Pune): Office No.11, Second Floor, NMD PVT LTD, Aditya Centeegra, Fergusson College Rd, Shivajinagar, Pune, Maharashtra 411004
 - Branch Office (Pune): Office No.202, Mantri House, Fergusson College Rd, Shivajinagar, Pune, Maharashtra 411005`,
-    chunkCount: 2,
+    chunkCount: 1,
     active: true,
     processingStatus: 'indexed',
     hasEmbeddings: false,
@@ -152,13 +142,13 @@ Official Support & Implementation Partner (NMD Pvt Ltd):
   {
     id: 'web-doc-003',
     botType: 'website',
-    title: 'Dual AI Chatbot Solution Quotation Summary (NMD/QT/2026/103)',
+    title: 'Knowledge Base Training & Data Isolation Policy',
     category: 'FAQs',
     sourceType: 'custom',
-    content: `AI Chatbot Platform Architecture (Quotation NMD/QT/2026/103 by NMD Pvt Ltd):
-- Bot 1 (Website Frontend Bot): Public-facing 24x7 customer assistant trained strictly on approved company content, FAQs, policies, and website documents. Includes Smart Escalation to Call/WhatsApp when a question is outside training.
-- Bot 2 (CRM Backend Bot): Internal employee assistant with Role-Based Access Control (RBAC), read-only live CRM queries, Recharts pie/bar visual reports, and 100 initial training questions.
-- Commercial Summary: Bot Development & Training ₹23,998 one-time (₹11,999 per bot); AI Usage / API Key ₹30,000/year (1M tokens per bot); Annual Maintenance (AMC) ₹16,000/year (₹8,000 per bot). First Year Total Payable: ₹69,998. Yearly Renewal from Year 2: ₹46,000.`,
+    content: `How Knowledge Base Updates & Security Work:
+- Easy Document Updates: Super Admins can upload PDF, DOCX, TXT files or paste custom company information directly under Admin Dashboard -> Knowledge Base. Newly uploaded documents are automatically chunked and indexed for immediate bot responses.
+- Strict Bot Separation: Website Knowledge Base documents and public chat histories are completely isolated from internal CRM records and CRM Knowledge Base documents.
+- Account Security: Employees and Admins sign in using Username/Email & Password or Google Sign-In, with server-verified roles and read-only CRM enforcement.`,
     chunkCount: 1,
     active: true,
     processingStatus: 'indexed',
@@ -229,13 +219,13 @@ function createInitialState(): PersistedState {
     {
       id: 'conv-web-demo-001',
       ownerId: 'visitor-session-01',
-      ownerLabel: 'Public Website Visitor',
+      ownerLabel: 'Website Visitor',
       botType: 'website',
-      title: 'EM-100 pricing & warranty inquiry',
+      title: 'Knowledge base upload & support inquiry',
       status: 'active',
       unansweredCount: 0,
       messageCount: 2,
-      lastMessagePreview: 'Starter Energy Audit starts at ₹69,998/year and EM-100 carries a 24-month warranty.',
+      lastMessagePreview: 'Admins can upload PDF, DOCX, TXT, or custom text directly in the Admin Dashboard.',
       createdAt: '2026-11-24T07:15:00.000Z',
       updatedAt: '2026-11-24T07:16:00.000Z',
       messages: [
@@ -244,7 +234,7 @@ function createInitialState(): PersistedState {
           conversationId: 'conv-web-demo-001',
           botType: 'website',
           sender: 'user',
-          text: 'What is the pricing and warranty for EM-100 energy monitoring?',
+          text: 'How do admins upload company documents to train the Website AI Assistant?',
           timestamp: '2026-11-24T07:15:00.000Z',
           feedback: 'none',
         },
@@ -253,9 +243,9 @@ function createInitialState(): PersistedState {
           conversationId: 'conv-web-demo-001',
           botType: 'website',
           sender: 'assistant',
-          text: 'Starter Energy Audit starts at ₹69,998/year (including 1 EM-100 monitor), and all EM-100 monitors carry a 24-month hardware warranty under active AMC.',
+          text: 'Super Admins can upload PDF, DOCX, TXT files or paste custom business documents directly under Admin Dashboard -> Knowledge Base. Documents are automatically indexed for immediate answers.',
           timestamp: '2026-11-24T07:16:00.000Z',
-          sourceRefs: ['Sustain & Save Company Profile & Offerings'],
+          sourceRefs: ['Knowledge Base Training & Data Isolation Policy'],
           feedback: 'up',
         },
       ],
@@ -316,6 +306,7 @@ function createInitialState(): PersistedState {
   const seedUsers: UserProfile[] = [
     {
       uid: 'super-admin-primary',
+      username: 'prachia_admin',
       displayName: 'Prachia Mahajan',
       email: 'prachiamahajan192008@gmail.com',
       role: 'SUPER_ADMIN',
@@ -326,6 +317,7 @@ function createInitialState(): PersistedState {
     },
     {
       uid: 'nmd-crm-admin',
+      username: 'nmd_support',
       displayName: 'NMD Support Lead',
       email: 'nmdpvtltd@gmail.com',
       role: 'CRM_ADMIN',
@@ -336,6 +328,7 @@ function createInitialState(): PersistedState {
     },
     {
       uid: 'crm-emp-aarav',
+      username: 'aarav_k',
       displayName: 'Aarav Kulkarni',
       email: 'aarav.k@sustainandsave.demo',
       role: 'CRM_EMPLOYEE',
@@ -403,6 +396,22 @@ class PlatformKnowledgeStore {
     try {
       if (fs.existsSync(STORE_FILE)) {
         const raw = JSON.parse(fs.readFileSync(STORE_FILE, 'utf-8')) as PersistedState;
+        const defaultUsernames: Record<string, string> = {
+          'prachiamahajan192008@gmail.com': 'prachia_admin',
+          'nmdpvtltd@gmail.com': 'nmd_support',
+          'aarav.k@sustainandsave.demo': 'aarav_k',
+        };
+        let changed = false;
+        for (const u of raw.users || []) {
+          const emailKey = (u.email || '').toLowerCase();
+          if (!u.username && defaultUsernames[emailKey]) {
+            u.username = defaultUsernames[emailKey];
+            changed = true;
+          }
+        }
+        if (changed) {
+          this.saveState(raw);
+        }
         return raw;
       }
     } catch {
@@ -986,17 +995,49 @@ class PlatformKnowledgeStore {
     return this.state.users;
   }
 
+  public findUserByUsername(username: string): UserProfile | undefined {
+    const normalized = username.trim().toLowerCase();
+    if (!normalized) return undefined;
+    return this.state.users.find((u) => (u.username || '').trim().toLowerCase() === normalized);
+  }
+
+  public isUsernameAvailable(username: string, excludeUid?: string): boolean {
+    const normalized = username.trim().toLowerCase();
+    if (!normalized) return false;
+    return !this.state.users.some(
+      (u) =>
+        (u.username || '').trim().toLowerCase() === normalized &&
+        (!excludeUid || u.uid !== excludeUid)
+    );
+  }
+
   public upsertUser(user: UserProfile, actorUid: string): UserProfile {
-    const idx = this.state.users.findIndex((u) => u.uid === user.uid || u.email === user.email);
+    const emailLower = user.email?.trim().toLowerCase();
+    const idx = this.state.users.findIndex(
+      (u) => u.uid === user.uid || (emailLower && (u.email || '').toLowerCase() === emailLower)
+    );
     const now = new Date().toISOString();
+    const normalizedUsername = user.username ? user.username.trim().toLowerCase() : undefined;
     if (idx !== -1) {
-      this.state.users[idx] = { ...this.state.users[idx], ...user, updatedAt: now };
+      this.state.users[idx] = {
+        ...this.state.users[idx],
+        ...user,
+        ...(normalizedUsername ? { username: normalizedUsername } : {}),
+        updatedAt: now,
+      };
     } else {
-      this.state.users.unshift({ ...user, createdAt: now, updatedAt: now });
+      this.state.users.unshift({
+        ...user,
+        ...(normalizedUsername ? { username: normalizedUsername } : {}),
+        createdAt: now,
+        updatedAt: now,
+      });
     }
     this.addAuditLog(actorUid, 'USER_ROLE_UPDATED', user.email || user.uid, `Role: ${user.role}`);
     this.saveState();
-    return this.state.users.find((u) => u.uid === user.uid || u.email === user.email)!;
+    return this.state.users.find(
+      (u) => u.uid === user.uid || (emailLower && (u.email || '').toLowerCase() === emailLower)
+    )!;
   }
 
   public getAuditLogs(): AuditLogItem[] {

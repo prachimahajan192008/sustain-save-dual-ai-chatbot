@@ -17,6 +17,7 @@
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-zA-Z0-9_.\\-]+$" },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "role": { "type": "string", "enum": ["SUPER_ADMIN", "CRM_ADMIN", "CRM_EMPLOYEE", "WEBSITE_VISITOR"] },
         "department": { "type": "string", "maxLength": 80 },

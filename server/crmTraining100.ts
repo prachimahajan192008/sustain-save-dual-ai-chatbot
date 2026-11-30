@@ -1,4 +1,4 @@
-import type { TrainingQuestion } from '../src/types/platform';
+import type { TrainingQuestion } from '../src/types/platform.ts';
 
 const NOW = '2026-11-24T09:00:00.000Z';
 
@@ -134,10 +134,10 @@ export const INITIAL_WEBSITE_TRAINING_QA: TrainingQuestion[] = [
   {
     id: 'web-qa-001',
     botType: 'website',
-    category: 'Company & Support',
-    question: 'What does Sustain & Save do?',
+    category: 'Platform Overview',
+    question: 'How does the Sustain & Save Dual AI Platform work?',
     answer:
-      'Sustain & Save provides industrial energy monitoring (EM-100 hardware), solar & power-quality audits, sustainable packaging advisory, and automated ESG / Scope 2 reporting for commercial and manufacturing enterprises.',
+      'The platform combines two isolated AI assistants: a public Website AI Assistant that answers visitor questions 24/7 from your uploaded company documents, and an internal CRM Copilot behind Role-Based Access Control for read-only lead, customer, follow-up, and ticket reporting.',
     active: true,
     createdBy: 'system-seed',
     createdAt: NOW,
@@ -146,10 +146,10 @@ export const INITIAL_WEBSITE_TRAINING_QA: TrainingQuestion[] = [
   {
     id: 'web-qa-002',
     botType: 'website',
-    category: 'Products & Pricing',
-    question: 'What plans do you offer?',
+    category: 'Knowledge Base',
+    question: 'How do admins upload documents to train the chatbot?',
     answer:
-      'We offer three core programs: Starter Energy Audit (from ₹69,998/yr), Growth Sustainability with multi-meter telemetry (from ₹1,25,000/yr), and Enterprise Net-Zero with ISO 14001/BRSR reporting (from ₹2,40,000/yr).',
+      'Authorized Super Admins can open Admin Dashboard -> Knowledge Base and upload PDF, DOCX, TXT files or enter custom company text. Uploaded content is indexed immediately for the Website AI Assistant.',
     active: true,
     createdBy: 'system-seed',
     createdAt: NOW,
@@ -158,8 +158,8 @@ export const INITIAL_WEBSITE_TRAINING_QA: TrainingQuestion[] = [
   {
     id: 'web-qa-003',
     botType: 'website',
-    category: 'AI Solution & Quotation',
-    question: 'How can I contact support or NMD Pvt Ltd?',
+    category: 'Support & Contact',
+    question: 'How can I contact NMD Pvt Ltd support?',
     answer:
       'You can call us at +91 8830498811, message us on WhatsApp (+91 8830498811), or email nmdpvtltd@gmail.com. Our Pune Head Office is at Office No.11, Second Floor, NMD PVT LTD, Aditya Centeegra, Fergusson College Rd, Shivajinagar, Pune 411004.',
     active: true,
@@ -170,22 +170,10 @@ export const INITIAL_WEBSITE_TRAINING_QA: TrainingQuestion[] = [
   {
     id: 'web-qa-004',
     botType: 'website',
-    category: 'Policies & SLA',
-    question: 'What is your support SLA and hardware warranty?',
+    category: 'Security & RBAC',
+    question: 'How is internal CRM data kept separate and secure?',
     answer:
-      'EM-100 energy monitors carry a 24-month warranty. High-priority telemetry tickets receive a 2-hour first response, and standard onboarding completes within 7 business days.',
-    active: true,
-    createdBy: 'system-seed',
-    createdAt: NOW,
-    updatedAt: NOW,
-  },
-  {
-    id: 'web-qa-005',
-    botType: 'website',
-    category: 'Products & Pricing',
-    question: 'How much energy savings do Sustain & Save clients typically achieve?',
-    answer:
-      'Across audited industrial facilities, Sustain & Save clients typically achieve 12% to 18% kWh energy reduction within the first 6 months through peak-load balancing and power-factor correction.',
+      'The Website Knowledge Base and public chats are completely isolated from internal CRM records. CRM Copilot access requires authenticated login with server-verified CRM_EMPLOYEE, CRM_ADMIN, or SUPER_ADMIN roles and operates strictly in read-only mode.',
     active: true,
     createdBy: 'system-seed',
     createdAt: NOW,

@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isOwner(uid) {
-      return isVerified() && request.auth.uid == uid;
+      return isSignedIn() && request.auth.uid == uid;
     }
 
     function isBootstrappedSuperAdmin() {
@@ -63,8 +63,9 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'role', 'department', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'displayName', 'role', 'department', 'status', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
+        (!('username' in data) || (data.username is string && data.username.size() >= 3 && data.username.size() <= 40 && data.username.matches('^[a-zA-Z0-9_.\\-]+$'))) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
         data.role in ['SUPER_ADMIN', 'CRM_ADMIN', 'CRM_EMPLOYEE', 'WEBSITE_VISITOR'] &&
         (!('department' in data) || (data.department is string && data.department.size() <= 80)) &&
@@ -211,8 +212,8 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
-      allow list: if isBootstrappedSuperAdmin() || (isVerified() && existing().uid == request.auth.uid);
-      allow create: if isVerified() && isValidId(userId) && isValidUserProfile(incoming()) &&
+      allow list: if isBootstrappedSuperAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
         incoming().uid == userId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
@@ -221,18 +222,18 @@ service cloud.firestore {
           (userId == request.auth.uid && isBootstrappedSuperAdmin() && incoming().role == 'SUPER_ADMIN') ||
           isAdmin()
         );
-      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming()) &&
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           isAdmin() ||
-          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt']))
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'department', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(userId);
 
       match /private/{docId} {
         allow get: if isOwner(userId) || isAdmin();
-        allow list: if isBootstrappedSuperAdmin() || (isVerified() && existing().uid == request.auth.uid);
+        allow list: if isBootstrappedSuperAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
         allow create: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(docId) && isValidUserPrivateInfo(incoming()) && incoming().uid == userId && incoming().updatedAt == request.time;
         allow update: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(docId) && isValidUserPrivateInfo(incoming()) && incoming().uid == existing().uid && incoming().updatedAt == request.time;
         allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
@@ -240,14 +241,14 @@ service cloud.firestore {
     }
 
     match /website_conversations/{conversationId} {
-      allow get: if isValidId(conversationId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
-      allow list: if isBootstrappedSuperAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
-      allow create: if isVerified() && isValidId(conversationId) && isValidConversation(incoming()) &&
+      allow get: if isValidId(conversationId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if isBootstrappedSuperAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(conversationId) && isValidConversation(incoming()) &&
         incoming().ownerId == request.auth.uid &&
         incoming().botType == 'website' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(conversationId) && isValidConversation(incoming()) &&
+      allow update: if isSignedIn() && isValidId(conversationId) && isValidConversation(incoming()) &&
         incoming().ownerId == existing().ownerId &&
         incoming().botType == 'website' &&
         incoming().createdAt == existing().createdAt &&
@@ -259,14 +260,14 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(conversationId);
 
       match /website_messages/{messageId} {
-        allow get: if isValidId(conversationId) && isValidId(messageId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
-        allow list: if isBootstrappedSuperAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
-        allow create: if isVerified() && isValidId(conversationId) && isValidId(messageId) && isValidChatMessage(incoming()) &&
+        allow get: if isValidId(conversationId) && isValidId(messageId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+        allow list: if isBootstrappedSuperAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+        allow create: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && isValidChatMessage(incoming()) &&
           incoming().ownerId == request.auth.uid &&
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/website_conversations/$(conversationId)) &&
           get(/databases/$(database)/documents/website_conversations/$(conversationId)).data.ownerId == request.auth.uid;
-        allow update: if isVerified() && isValidId(conversationId) && isValidId(messageId) && isValidChatMessage(incoming()) &&
+        allow update: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && isValidChatMessage(incoming()) &&
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt && (
             isAdmin() ||
@@ -378,14 +379,14 @@ service cloud.firestore {
     }
 
     match /escalations/{escalationId} {
-      allow get: if isValidId(escalationId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
-      allow list: if isBootstrappedSuperAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
-      allow create: if isVerified() && isValidId(escalationId) && isValidEscalation(incoming()) &&
+      allow get: if isValidId(escalationId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if isBootstrappedSuperAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(escalationId) && isValidEscalation(incoming()) &&
         incoming().ownerId == request.auth.uid &&
         incoming().status == 'open' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(escalationId) && isValidEscalation(incoming()) &&
+      allow update: if isSignedIn() && isValidId(escalationId) && isValidEscalation(incoming()) &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (

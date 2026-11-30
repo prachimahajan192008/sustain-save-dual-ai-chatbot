@@ -10,6 +10,10 @@
     --color-navy: #0F172A;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: var(--font-sans);
     color: #0F172A;
@@ -22,5 +26,10 @@
 
   .font-mono, .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1557B0;
+    outline-offset: 2px;
   }
 }

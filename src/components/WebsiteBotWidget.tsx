@@ -35,6 +35,7 @@ export function WebsiteBotWidget({
   onExternalOpenChange,
 }: WebsiteBotWidgetProps) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [headerLogoFailed, setHeaderLogoFailed] = useState(false);
   const open = externalOpen !== undefined ? externalOpen : internalOpen;
   const setOpen = (v: boolean) => {
     setInternalOpen(v);
@@ -204,13 +205,23 @@ export function WebsiteBotWidget({
           {/* Header */}
           <div className="bg-[#0F172A] text-white px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#3C9A35] flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 text-white" />
-              </div>
+              {!headerLogoFailed ? (
+                <img
+                  src="/src/assets/images/sustain_save_logo_1795548412643.jpg"
+                  alt="Sustain & Save Assistant"
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeaderLogoFailed(true)}
+                  className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-lg bg-[#3C9A35] flex items-center justify-center shrink-0">
+                  <Bot className="w-4 h-4 text-white" />
+                </div>
+              )}
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold truncate">{botName}</h3>
                 <p className="text-[11px] text-slate-300 truncate">
-                  24/7 Website Support · Approved Docs Only
+                  24/7 Website Support &amp; AI Assistant
                 </p>
               </div>
             </div>
@@ -219,7 +230,7 @@ export function WebsiteBotWidget({
                 type="button"
                 onClick={resetChat}
                 title="New conversation"
-                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -227,7 +238,7 @@ export function WebsiteBotWidget({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close chatbot"
-                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -415,7 +426,7 @@ export function WebsiteBotWidget({
               disabled={!enabled || loading}
               placeholder={
                 enabled
-                  ? 'Ask about Sustain & Save products, plans, or support...'
+                  ? 'Ask a question or request support...'
                   : 'Website Bot is currently paused'
               }
               className="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-[#1557B0] disabled:bg-slate-50"
@@ -424,7 +435,7 @@ export function WebsiteBotWidget({
               type="submit"
               disabled={!enabled || loading || !input.trim()}
               aria-label="Send message"
-              className="p-2.5 bg-[#1557B0] hover:bg-[#114690] disabled:opacity-50 text-white rounded-lg transition-colors shrink-0"
+              className="p-2.5 bg-[#1557B0] hover:bg-[#114690] disabled:opacity-50 text-white rounded-lg transition-colors shrink-0 cursor-pointer"
             >
               <Send className="w-4 h-4" />
             </button>

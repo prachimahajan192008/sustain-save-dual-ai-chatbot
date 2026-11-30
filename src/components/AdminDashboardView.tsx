@@ -266,9 +266,9 @@ export function AdminDashboardView({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="px-5 py-2.5 bg-[#1557B0] hover:bg-[#114690] text-white text-sm font-semibold rounded-lg transition-colors"
+              className="px-5 py-2.5 bg-[#1557B0] hover:bg-[#114690] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
-              Sign In with Google
+              Sign In / Create Account
             </button>
           )}
         </div>
@@ -877,7 +877,7 @@ export function AdminDashboardView({
                 type="button"
                 onClick={() => setSection(item.id)}
                 title={item.label}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#1557B0] text-white'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F172A]'
@@ -955,7 +955,7 @@ export function AdminDashboardView({
               <ChartCard
                 chart={{
                   type: 'pie',
-                  title: 'AI Token Usage Share (Quotation 1M/bot budget)',
+                  title: 'AI Token Usage Share (1M Tokens / Bot Allocation)',
                   subtitle: `Website: ${analytics.usage.websiteTokens.toLocaleString()} · CRM: ${analytics.usage.crmTokens.toLocaleString()}`,
                   valueLabel: 'Tokens',
                   data: [
@@ -1491,7 +1491,7 @@ export function AdminDashboardView({
                   required
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
-                  placeholder="Google Account Email"
+                  placeholder="Account Email"
                   className="px-3 py-2 text-xs border border-slate-200 rounded-lg"
                 />
                 <select
@@ -1535,7 +1535,12 @@ export function AdminDashboardView({
                   {users.map((u) => (
                     <tr key={u.uid} className="border-b border-slate-100">
                       <td className="px-4 py-3 font-medium text-[#0F172A]">
-                        {u.displayName}
+                        <div>{u.displayName}</div>
+                        {u.username && (
+                          <div className="text-[11px] font-mono text-slate-400">
+                            @{u.username}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-600">{u.email}</td>
                       <td className="px-4 py-3 font-mono font-semibold text-[#1557B0]">

@@ -5,7 +5,7 @@ import type {
   DemoLead,
   DemoSupportTicket,
   UserRole,
-} from '../src/types/platform';
+} from '../src/types/platform.ts';
 
 const SOURCES: DemoLead['source'][] = [
   'Website Chatbot',

@@ -8,6 +8,7 @@ export type BotType = 'website' | 'crm';
 
 export interface UserProfile {
   uid: string;
+  username?: string;
   displayName: string;
   email?: string;
   role: UserRole;

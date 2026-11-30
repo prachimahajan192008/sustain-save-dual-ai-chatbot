@@ -42,12 +42,12 @@ function PlatformShell() {
 
   const [botName, setBotName] = useState('Sustain & Save Assistant');
   const [welcomeMessage, setWelcomeMessage] = useState(
-    'Welcome to Sustain & Save! Ask me about our energy monitoring hardware, sustainability programs, business policies, pricing, or support.'
+    'Welcome to Sustain & Save! Ask me anything about our Dual AI Chatbot Platform, how document training works, or how to contact our support team.'
   );
   const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([
-    'What does Sustain & Save do?',
-    'Compare your sustainability plans and savings',
-    'What is your EM-100 hardware warranty and SLA?',
+    'How does the Sustain & Save Dual AI Platform work?',
+    'How do admins upload documents to train the chatbot?',
+    'How is internal CRM data kept separate and secure?',
     'How can I contact NMD Pvt Ltd support?',
   ]);
   const [websiteBotEnabled, setWebsiteBotEnabled] = useState(true);
@@ -76,41 +76,45 @@ function PlatformShell() {
     loadPublicBootstrap();
   }, [loadPublicBootstrap]);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (!user) {
-        setUserRole(null);
-        setUserName('Guest');
-        setUserEmail('');
-        setAuthReady(true);
-        return;
-      }
+  const syncUserSession = useCallback(async (user: User | null) => {
+    setFirebaseUser(user);
+    if (!user) {
+      setUserRole(null);
+      setUserName('Guest');
+      setUserEmail('');
+      setAuthReady(true);
+      return;
+    }
 
-      try {
-        await syncAuthenticatedUserProfile(user);
-        const token = await user.getIdToken();
-        const res = await fetch('/api/auth/session', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setUserRole(data.user.role);
-          setUserName(data.user.displayName || user.displayName || 'User');
-          setUserEmail(data.user.email || user.email || '');
-        } else {
-          setUserRole('WEBSITE_VISITOR');
-          setUserName(user.displayName || 'Visitor');
-          setUserEmail(user.email || '');
-        }
-      } catch {
+    try {
+      await syncAuthenticatedUserProfile(user);
+      const token = await user.getIdToken();
+      const res = await fetch('/api/auth/session', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUserRole(data.user.role);
+        setUserName(data.user.displayName || user.displayName || 'User');
+        setUserEmail(data.user.email || user.email || '');
+      } else {
         setUserRole('WEBSITE_VISITOR');
-      } finally {
-        setAuthReady(true);
+        setUserName(user.displayName || 'Visitor');
+        setUserEmail(user.email || '');
       }
+    } catch {
+      setUserRole('WEBSITE_VISITOR');
+    } finally {
+      setAuthReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      syncUserSession(user);
     });
     return () => unsub();
-  }, []);
+  }, [syncUserSession]);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -202,7 +206,7 @@ function PlatformShell() {
                 className="px-4 py-2 text-xs font-semibold text-white bg-[#1557B0] hover:bg-[#114690] rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                Employee Sign In
+                Sign In / Register
               </button>
             )}
           </div>
@@ -260,6 +264,7 @@ function PlatformShell() {
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         support={supportConfig}
+        onSignedIn={() => syncUserSession(auth.currentUser)}
       />
     </div>
   );

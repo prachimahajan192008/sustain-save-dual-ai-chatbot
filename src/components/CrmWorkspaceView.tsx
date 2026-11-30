@@ -162,9 +162,9 @@ export function CrmWorkspaceView({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="px-5 py-2.5 bg-[#1557B0] hover:bg-[#114690] text-white text-sm font-semibold rounded-lg transition-colors"
+              className="px-5 py-2.5 bg-[#1557B0] hover:bg-[#114690] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
-              Sign In with Google Workspace
+              Sign In to CRM Workspace
             </button>
           )}
         </div>

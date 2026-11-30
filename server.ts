@@ -1,19 +1,34 @@
 import 'dotenv/config';
-import express, { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { verifyFirebaseIdToken, type VerifiedFirebaseToken } from './server/authVerify';
-import { getScopedDemoDataset } from './server/crmDemoData';
-import { generateCrmBotReply, generateWebsiteBotReply } from './server/geminiService';
-import { knowledgeStore } from './server/knowledgeStore';
-import type { BotType, ChatMessageItem, UserProfile, UserRole } from './src/types/platform';
+import { verifyFirebaseIdToken, type VerifiedFirebaseToken } from './server/authVerify.ts';
+import { getScopedDemoDataset } from './server/crmDemoData.ts';
+import { generateCrmBotReply, generateWebsiteBotReply } from './server/geminiService.ts';
+import { knowledgeStore } from './server/knowledgeStore.ts';
+import type { BotType, ChatMessageItem, UserProfile, UserRole } from './src/types/platform.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const BOOTSTRAP_SUPER_ADMIN_EMAIL = 'prachiamahajan192008@gmail.com';
+const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,30}$/;
+
+function getFirebaseApiKey(): string {
+  try {
+    const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+      if (parsed.apiKey) return String(parsed.apiKey);
+    }
+  } catch {
+    // ignore
+  }
+  return process.env.FIREBASE_API_KEY || '';
+}
 
 interface AuthedRequest extends Request {
   authUser?: {
     uid: string;
+    username?: string;
     email: string;
     emailVerified: boolean;
     displayName: string;
@@ -43,35 +58,55 @@ function rateLimit(maxRequests: number, windowMs: number) {
 function resolveUserRole(token: VerifiedFirebaseToken): UserProfile {
   const emailLower = token.email.toLowerCase();
   const users = knowledgeStore.getUsers();
-  const existing = users.find(
-    (u) => u.uid === token.uid || (u.email && u.email.toLowerCase() === emailLower)
+  const existingByUid = users.find((u) => u.uid === token.uid);
+  const existingByEmail = users.find(
+    (u) => u.email && u.email.toLowerCase() === emailLower
   );
 
   if (token.emailVerified && emailLower === BOOTSTRAP_SUPER_ADMIN_EMAIL) {
-    if (!existing || existing.role !== 'SUPER_ADMIN' || existing.uid !== token.uid) {
+    if (!existingByEmail || existingByEmail.role !== 'SUPER_ADMIN' || existingByEmail.uid !== token.uid) {
       return knowledgeStore.upsertUser(
         {
           uid: token.uid,
-          displayName: token.name || existing?.displayName || 'Super Admin',
+          username: existingByEmail?.username || 'prachia_admin',
+          displayName: token.name || existingByEmail?.displayName || 'Super Admin',
           email: token.email,
           role: 'SUPER_ADMIN',
-          department: existing?.department || 'Executive & AI Governance',
+          department: existingByEmail?.department || 'Executive & AI Governance',
           status: 'active',
         },
         'system-bootstrap'
       );
     }
-    return existing;
+    return existingByEmail;
   }
 
-  if (existing) {
-    if (existing.uid !== token.uid) {
+  if (existingByUid) {
+    if (token.name && token.name !== existingByUid.displayName) {
       return knowledgeStore.upsertUser(
-        { ...existing, uid: token.uid, displayName: token.name || existing.displayName },
+        { ...existingByUid, displayName: token.name },
         'system-sync'
       );
     }
-    return existing;
+    return existingByUid;
+  }
+
+  if (existingByEmail) {
+    // Prevent unverified email-password accounts from claiming a pre-assigned privileged email
+    if (existingByEmail.role !== 'WEBSITE_VISITOR' && !token.emailVerified) {
+      return {
+        uid: token.uid,
+        displayName: token.name || token.email.split('@')[0] || 'Workspace User',
+        email: token.email,
+        role: 'WEBSITE_VISITOR',
+        department: 'External',
+        status: 'active',
+      };
+    }
+    return knowledgeStore.upsertUser(
+      { ...existingByEmail, uid: token.uid, displayName: token.name || existingByEmail.displayName },
+      'system-sync'
+    );
   }
 
   // New unprivileged users default strictly to WEBSITE_VISITOR
@@ -94,9 +129,9 @@ async function authenticate(
   next: NextFunction
 ): Promise<void> {
   const token = await verifyFirebaseIdToken(req.headers.authorization);
-  if (!token || !token.emailVerified) {
+  if (!token) {
     res.status(401).json({
-      error: 'Authentication required. Please sign in with a verified Google account.',
+      error: 'Authentication required. Please sign in to continue.',
     });
     return;
   }
@@ -107,6 +142,7 @@ async function authenticate(
   }
   req.authUser = {
     uid: token.uid,
+    username: profile.username,
     email: token.email,
     emailVerified: token.emailVerified,
     displayName: profile.displayName,
@@ -165,6 +201,126 @@ async function startServer() {
   app.get('/api/auth/session', authenticate, (req: AuthedRequest, res) => {
     res.json({ user: req.authUser });
   });
+
+  // Check if username is available without leaking any account PII
+  app.post('/api/auth/check-username', rateLimit(30, 60_000), (req, res) => {
+    const raw = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!USERNAME_REGEX.test(raw)) {
+      res.status(400).json({
+        available: false,
+        error: 'Username must be 3-30 characters using letters, numbers, _, ., or -.',
+      });
+      return;
+    }
+    res.json({ available: knowledgeStore.isUsernameAvailable(raw) });
+  });
+
+  // Verify username + password via Firebase Auth REST API before returning email for client SDK session
+  app.post('/api/auth/username-sign-in', rateLimit(12, 60_000), async (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!username || !password) {
+      res.status(400).json({ error: 'Username and password are required.' });
+      return;
+    }
+
+    const user = knowledgeStore.findUserByUsername(username);
+    if (!user || !user.email) {
+      res.status(401).json({ error: 'Invalid username or password.' });
+      return;
+    }
+
+    const apiKey = getFirebaseApiKey();
+    if (!apiKey) {
+      res.status(500).json({ error: 'Firebase API key is not configured on the server.' });
+      return;
+    }
+
+    try {
+      const fbRes = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: user.email,
+            password,
+            returnSecureToken: false,
+          }),
+        }
+      );
+
+      if (!fbRes.ok) {
+        const errPayload = (await fbRes.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        const fbMsg = errPayload?.error?.message || '';
+        if (fbMsg.includes('OPERATION_NOT_ALLOWED')) {
+          res.status(400).json({
+            error:
+              'Email/Password sign-in is not enabled yet in Firebase Console (Authentication -> Sign-in method -> Email/Password).',
+          });
+          return;
+        }
+        if (fbMsg.includes('TOO_MANY_ATTEMPTS_TRY_LATER')) {
+          res.status(429).json({
+            error: 'Too many failed sign-in attempts. Please wait a few minutes and try again.',
+          });
+          return;
+        }
+        res.status(401).json({ error: 'Invalid username or password.' });
+        return;
+      }
+
+      res.json({ email: user.email });
+    } catch {
+      res.status(500).json({ error: 'Unable to verify credentials right now. Please try again.' });
+    }
+  });
+
+  // Register username and display name for an authenticated Firebase account
+  app.post(
+    '/api/auth/register-profile',
+    authenticate,
+    rateLimit(10, 60_000),
+    (req: AuthedRequest, res) => {
+      const rawUsername =
+        typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+      const rawDisplayName =
+        typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : '';
+
+      if (rawUsername && !USERNAME_REGEX.test(rawUsername)) {
+        res.status(400).json({
+          error: 'Username must be 3-30 characters using letters, numbers, _, ., or -.',
+        });
+        return;
+      }
+
+      if (rawUsername && !knowledgeStore.isUsernameAvailable(rawUsername, req.authUser!.uid)) {
+        res.status(409).json({ error: 'That username is already taken. Please choose another.' });
+        return;
+      }
+
+      const existing = knowledgeStore
+        .getUsers()
+        .find((u) => u.uid === req.authUser!.uid);
+
+      const saved = knowledgeStore.upsertUser(
+        {
+          uid: req.authUser!.uid,
+          username: rawUsername || existing?.username,
+          displayName: rawDisplayName || existing?.displayName || req.authUser!.displayName,
+          email: req.authUser!.email,
+          role: existing?.role || req.authUser!.role,
+          department: existing?.department || 'Workspace',
+          status: existing?.status || 'active',
+        },
+        req.authUser!.uid
+      );
+
+      res.json({ user: saved });
+    }
+  );
 
   // BOT 1: Public Website AI Chatbot
   app.post(
@@ -277,6 +433,43 @@ async function startServer() {
       channel,
     });
     res.json({ escalation: esc });
+  });
+
+  app.post('/api/public/inquiry', rateLimit(10, 60_000), (req, res) => {
+    const { name, email, phone, company, plan, message } = req.body as {
+      name?: string;
+      email?: string;
+      phone?: string;
+      company?: string;
+      plan?: string;
+      message?: string;
+    };
+    const cleanName = (name || '').trim();
+    const cleanEmail = (email || '').trim();
+    const cleanPhone = (phone || '').trim();
+    if (!cleanName || !cleanEmail.includes('@') || cleanPhone.length < 7) {
+      res.status(400).json({
+        error: 'Please enter a valid full name, work email address, and phone number.',
+      });
+      return;
+    }
+
+    const summary = `[Consultation Request · ${plan || 'General Inquiry'}] ${cleanName}${
+      company?.trim() ? ` (${company.trim()})` : ''
+    } — ${cleanEmail} / ${cleanPhone}${
+      message?.trim() ? ` | Notes: ${message.trim().slice(0, 400)}` : ''
+    }`;
+
+    const esc = knowledgeStore.createManualEscalation({
+      ownerId: cleanEmail.slice(0, 120),
+      ownerLabel: `${cleanName}${company?.trim() ? ` · ${company.trim()}` : ''}`,
+      botType: 'website',
+      conversationId: `inquiry-${Date.now()}`,
+      question: summary,
+      channel: 'email',
+    });
+
+    res.json({ ok: true, referenceId: esc.id });
   });
 
   // BOT 2: Internal CRM AI Chatbot (Strictly Authenticated + Read-Only)
@@ -707,9 +900,17 @@ async function startServer() {
     authenticate,
     requireRole(['SUPER_ADMIN']),
     (req: AuthedRequest, res) => {
-      const { uid, displayName, email, role, department, status } = req.body as Partial<UserProfile>;
+      const { uid, username, displayName, email, role, department, status } =
+        req.body as Partial<UserProfile>;
       if (!email || !role || !displayName) {
         res.status(400).json({ error: 'displayName, email, and role are required.' });
+        return;
+      }
+      const cleanUsername = username ? username.trim().toLowerCase() : undefined;
+      if (cleanUsername && !USERNAME_REGEX.test(cleanUsername)) {
+        res.status(400).json({
+          error: 'Username must be 3-30 characters using letters, numbers, _, ., or -.',
+        });
         return;
       }
       const validRoles: UserRole[] = [
@@ -725,6 +926,7 @@ async function startServer() {
       const saved = knowledgeStore.upsertUser(
         {
           uid: uid || `user-${Date.now()}`,
+          ...(cleanUsername ? { username: cleanUsername } : {}),
           displayName: displayName.trim(),
           email: email.trim().toLowerCase(),
           role,
